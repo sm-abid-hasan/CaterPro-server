@@ -210,6 +210,26 @@ router.get("/stats/manager", ...manager, stats.managerStats);
 router.get("/stats/admin", ...admin, stats.adminStats);
 
 // ---------------- Reviews, notifications, contact
+//corrected
+// router.get("/reviews/public", reviews.getPublicReviews);
+// router.post("/reviews", ...customer, reviews.createReview);
+// router.get("/notifications", ...anyUser, notifications.getNotifications);
+// router.patch("/notifications/read-all", ...anyUser, notifications.markAllRead);
+// router.patch("/notifications/:id/read", ...anyUser, notifications.markRead);
+// router.post(
+//   "/contact",
+//   rateLimit({ windowMs: 60_000, limit: 5 }),
+//   contact.sendMessage,
+// );
+// router.get("/admin/messages", ...admin, contact.listMessages);
+// router.patch("/admin/messages/:id/read", ...admin, contact.setMessageRead);
+// router.delete("/admin/messages/:id", ...admin, contact.deleteMessage);
+
+
+
+
+//for test
+// ---------------- Reviews, notifications, contact
 router.get("/reviews/public", reviews.getPublicReviews);
 router.post("/reviews", ...customer, reviews.createReview);
 router.get("/notifications", ...anyUser, notifications.getNotifications);
@@ -218,9 +238,12 @@ router.patch("/notifications/:id/read", ...anyUser, notifications.markRead);
 router.post(
   "/contact",
   rateLimit({ windowMs: 60_000, limit: 5 }),
+  optionalAuth,
   contact.sendMessage,
 );
+router.get("/messages/my", ...anyUser, contact.getMyMessages);
 router.get("/admin/messages", ...admin, contact.listMessages);
+router.post("/admin/messages/:id/reply", ...admin, contact.replyToMessage);
 router.patch("/admin/messages/:id/read", ...admin, contact.setMessageRead);
 router.delete("/admin/messages/:id", ...admin, contact.deleteMessage);
 

@@ -295,3 +295,51 @@ export const deleteMessage = asyncHandler(async (req, res) => {
   if (!result.deletedCount) throw new ApiError(404, "Message not found.");
   res.json({ message: "Message deleted." });
 });
+
+//customer side reply
+// POST /api/messages/:id/reply  body: { reply }  (authenticated customer/owner)
+export const replyAsCustomer = asyncHandler(async (req, res) => {
+  const _id = toObjectId(req.params.id, "message id");
+  const text = str(req.body.reply, 3000);
+  if (text.length < 2) throw new ApiError(400, "Please write your reply first.");
+
+  const existing = await col("contactMessages").findOne({ _id });
+  if (!existing) throw new ApiError(404, "Message not found.");
+
+  // Verify the logged-in user owns this message
+  const userId = req.user?.id ? String(req.user.id) : null;
+  const userEmail = req.user?.email ? String(req.user.email).toLowerCase() : null;
+  const isOwner =
+    (userId && existing.userId === userId) ||
+    (userEmail &&
+      (existing.email === userEmail || existing.userEmail === userEmail));
+
+  if (!isOwner) {
+    throw new ApiError(403, "You can only reply to your own messages.");
+  }
+
+  const now = new Date();
+  const replyEntry = {
+    text,
+    by: req.user?.name || existing.name || userEmail || "Customer",
+    role: "customer",
+    at: now,
+  };
+
+  const updated = await col("contactMessages").findOneAndUpdate(
+    { _id },
+    {
+      $push: { replies: replyEntry },
+      // Mark unread again so Admin notices the new customer reply
+      $set: { read: false, lastReplyAt: now },
+    },
+    { returnDocument: "after" },
+  );
+
+  const item = updated?.value ?? updated;
+
+  res.json({
+    message: "Your reply has been sent.",
+    item,
+  });
+});

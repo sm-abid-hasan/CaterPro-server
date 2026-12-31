@@ -37,7 +37,7 @@ async function buildPackageContext() {
     .join("\n");
 }
 
-// POST /api/ai/chat  body: { message, history: [{ role: "user" | "assistant", text }] }
+
 export const chat = asyncHandler(async (req, res) => {
   const message = str(req.body.message, 1000);
   if (!message) throw new ApiError(400, "Please type a message.");

@@ -1,6 +1,6 @@
 import { col } from "../config/db.js";
 
-// Creates an in-app notification. It never throws, so it cannot break the main action.
+
 export async function notifyUser(userId, { title, message, link = "" }) {
   try {
     await col("notifications").insertOne({

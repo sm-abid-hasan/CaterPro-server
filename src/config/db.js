@@ -20,7 +20,7 @@ async function createIndexes(db) {
   }
 }
 
-// Connects once and re-uses the same connection (important for serverless).
+
 export function connectDB() {
   if (!dbPromise) {
     checkEnv();
@@ -32,7 +32,7 @@ export function connectDB() {
       console.log("MongoDB connected");
       return db;
     })().catch((error) => {
-      dbPromise = null; // allow retry on next request
+      dbPromise = null; 
       throw error;
     });
   }
@@ -45,7 +45,7 @@ export async function initDb() {
   return currentDb;
 }
 
-// Shortcut: col("bookings") returns the bookings collection.
+
 export function col(name) {
   if (!currentDb) throw new Error("Database is not connected yet");
   return currentDb.collection(name);

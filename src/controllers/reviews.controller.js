@@ -4,7 +4,7 @@ import ApiError from "../utils/ApiError.js";
 import { str, toObjectId } from "../utils/helpers.js";
 import { notifyUser } from "../utils/notify.js";
 
-// POST /api/reviews  (customer) body: { bookingId, rating, comment }
+
 export const createReview = asyncHandler(async (req, res) => {
   const bookingId = toObjectId(req.body.bookingId, "booking id");
   const rating = Number(req.body.rating);
@@ -40,7 +40,7 @@ export const createReview = asyncHandler(async (req, res) => {
   res.status(201).json({ message: "Thank you for your review!" });
 });
 
-// GET /api/reviews/public  (home page testimonials)
+
 export const getPublicReviews = asyncHandler(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 6, 12);
   const reviews = await col("reviews").find({ rating: { $gte: 4 } }).sort({ createdAt: -1 }).limit(limit).toArray();

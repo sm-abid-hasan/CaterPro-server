@@ -34,18 +34,18 @@ export async function validatePackageInput(body) {
     errors.push("Minimum guests must be a whole number of at least 1.");
   }
 
-  // Short description: use the one provided or build it from the description.
+
   const shortDescription =
     str(body.shortDescription, 160) || description.slice(0, 140).trim() + (description.length > 140 ? "..." : "");
 
-  // Extra gallery images (optional, max 3)
+
   const gallery = (Array.isArray(body.gallery) ? body.gallery : [])
     .map((url) => str(url, 1000))
     .filter(Boolean)
     .slice(0, 3);
   if (gallery.some((url) => !isUrl(url))) errors.push("Gallery images must be valid URLs.");
 
-  // Category must exist
+
   let category = null;
   if (typeof body.categoryId !== "string" || !ObjectId.isValid(body.categoryId)) {
     errors.push("Please choose a catering category.");
@@ -54,7 +54,7 @@ export async function validatePackageInput(body) {
     if (!category) errors.push("The selected category does not exist.");
   }
 
-  // Menu items
+  
   const rawItems = Array.isArray(body.menuItems) ? body.menuItems : [];
   if (rawItems.length < 1) errors.push("Add at least one menu item.");
   if (rawItems.length > 60) errors.push("A package can have at most 60 menu items.");

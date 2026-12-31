@@ -7,9 +7,9 @@ import { findUserById } from "../utils/users.js";
 
 const PHONE = /^[+\d][\d\s-]{6,19}$/;
 
-// ------------------------------------------------------------ customer side
 
-// POST /api/manager-applications  (customer) - ask the admin to become a Catering Manager
+
+
 export const applyAsManager = asyncHandler(async (req, res) => {
   const businessName = str(req.body.businessName, 100);
   const description = str(req.body.description, 1000);
@@ -43,7 +43,7 @@ export const applyAsManager = asyncHandler(async (req, res) => {
   if (existing) await col("managerApplications").updateOne({ _id: existing._id }, { $set: doc });
   else await col("managerApplications").insertOne(doc);
 
-  // Tell every admin.
+
   const admins = await col("user").find({ role: "admin" }).project({ _id: 1 }).toArray();
   await Promise.all(
     admins.map((a) =>
@@ -58,15 +58,15 @@ export const applyAsManager = asyncHandler(async (req, res) => {
   res.status(201).json({ message: "Application sent. The admin will review it soon." });
 });
 
-// GET /api/manager-applications/mine  (customer)
+
 export const getMyApplication = asyncHandler(async (req, res) => {
   const application = await col("managerApplications").findOne({ userId: req.user.id });
   res.json(application || null);
 });
 
-// ------------------------------------------------------------ admin side
 
-// GET /api/admin/applications?status=pending&search=
+
+
 export const listApplications = asyncHandler(async (req, res) => {
   const status = str(req.query.status, 10);
   const search = str(req.query.search, 80);
@@ -92,7 +92,7 @@ export const listApplications = asyncHandler(async (req, res) => {
   res.json({ ...paginated(data, total, pageInfo), counts });
 });
 
-// PATCH /api/admin/applications/:id/approve
+
 export const approveApplication = asyncHandler(async (req, res) => {
   const _id = toObjectId(req.params.id, "application id");
   const application = await col("managerApplications").findOne({ _id });
@@ -103,7 +103,7 @@ export const approveApplication = asyncHandler(async (req, res) => {
   if (!user) throw new ApiError(404, "The applicant's account no longer exists.");
   if (user.role === "admin") throw new ApiError(400, "This user is an admin.");
 
-  // 1) give the manager role   2) create the business profile   3) show their packages again
+
   await col("user").updateOne(userIdFilter(application.userId), { $set: { role: "manager", isActive: true, updatedAt: new Date() } });
   await col("businessProfiles").updateOne(
     { userId: application.userId },
@@ -134,7 +134,7 @@ export const approveApplication = asyncHandler(async (req, res) => {
   res.json({ message: `${application.name} is now a catering manager.` });
 });
 
-// PATCH /api/admin/applications/:id/reject  body: { note }
+
 export const rejectApplication = asyncHandler(async (req, res) => {
   const _id = toObjectId(req.params.id, "application id");
   const note = str(req.body.note, 300);

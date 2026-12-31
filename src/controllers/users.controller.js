@@ -7,7 +7,7 @@ import { findUserById } from "../utils/users.js";
 
 const ROLES = ["customer", "manager", "admin"];
 
-// Never send password hashes or tokens to the browser.
+
 const publicUser = (u) => ({
   id: u._id.toString(),
   name: u.name,
@@ -38,7 +38,7 @@ async function giveBusinessProfile(user, businessName) {
   );
 }
 
-// Packages of inactive/demoted managers are hidden from customers.
+
 const syncPackages = (userId, active) =>
   col("packages").updateMany({ managerId: userId }, { $set: { managerActive: active } });
 
@@ -47,9 +47,9 @@ async function endSessions(user) {
   await col("session").deleteMany({ userId: { $in: ids } });
 }
 
-// ------------------------------------------------------------ managers
 
-// GET /api/admin/managers
+
+
 export const getManagers = asyncHandler(async (req, res) => {
   const filter = { role: "manager" };
   const search = str(req.query.search, 80);
@@ -79,7 +79,7 @@ export const getManagers = asyncHandler(async (req, res) => {
   );
 });
 
-// POST /api/admin/managers  body: { email, businessName }  -> authorizes a registered user as manager
+
 export const addManager = asyncHandler(async (req, res) => {
   const email = str(req.body.email, 120).toLowerCase();
   if (!isEmail(email)) throw new ApiError(400, "Please enter a valid email address.");
@@ -99,7 +99,7 @@ export const addManager = asyncHandler(async (req, res) => {
   res.status(201).json({ message: `${user.name} is now a catering manager.` });
 });
 
-// GET /api/admin/managers/:id
+
 export const getManagerDetails = asyncHandler(async (req, res) => {
   const user = await findUserById(req.params.id);
   if (!user || user.role !== "manager") throw new ApiError(404, "Catering manager not found.");
@@ -120,7 +120,7 @@ export const getManagerDetails = asyncHandler(async (req, res) => {
   });
 });
 
-// PATCH /api/admin/managers/:id/status  body: { isActive }
+
 export const setManagerStatus = asyncHandler(async (req, res) => {
   const user = await findUserById(req.params.id);
   if (!user || user.role !== "manager") throw new ApiError(404, "Catering manager not found.");
@@ -131,9 +131,7 @@ export const setManagerStatus = asyncHandler(async (req, res) => {
   res.json({ message: isActive ? "Manager activated." : "Manager deactivated." });
 });
 
-// ------------------------------------------------------------ customers / users
 
-// GET /api/admin/users?search=&role=customer&page=
 export const getUsers = asyncHandler(async (req, res) => {
   const filter = {};
   const role = str(req.query.role, 10);
@@ -153,7 +151,7 @@ export const getUsers = asyncHandler(async (req, res) => {
   res.json(paginated(users.map(publicUser), total, pageInfo));
 });
 
-// GET /api/admin/users/:id
+
 export const getUserDetails = asyncHandler(async (req, res) => {
   const user = await findUserById(req.params.id);
   if (!user) throw new ApiError(404, "User not found.");
@@ -165,7 +163,7 @@ export const getUserDetails = asyncHandler(async (req, res) => {
   res.json({ user: publicUser(user), bookingCount, totalPaid: spent[0]?.total || 0 });
 });
 
-// PATCH /api/admin/users/:id/role  body: { role }
+
 export const changeUserRole = asyncHandler(async (req, res) => {
   const role = str(req.body.role, 10);
   if (!ROLES.includes(role)) throw new ApiError(400, "Role must be customer, manager or admin.");
@@ -188,15 +186,15 @@ export const changeUserRole = asyncHandler(async (req, res) => {
   res.json({ message: `${user.name} is now a ${role}.` });
 });
 
-// ------------------------------------------------------------ business profile (manager)
 
-// GET /api/profile/business
+
+
 export const getBusinessProfile = asyncHandler(async (req, res) => {
   const profile = await col("businessProfiles").findOne({ userId: req.user.id });
   res.json(profile || { userId: req.user.id, businessName: "", description: "", phone: "", address: "", image: "" });
 });
 
-// PUT /api/profile/business
+
 export const updateBusinessProfile = asyncHandler(async (req, res) => {
   const businessName = str(req.body.businessName, 100);
   const description = str(req.body.description, 1000);
@@ -213,7 +211,7 @@ export const updateBusinessProfile = asyncHandler(async (req, res) => {
     { $set: { businessName, description, phone, address, image, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
     { upsert: true }
   );
-  // Keep the denormalized business name on packages up to date.
+
   await col("packages").updateMany({ managerId: req.user.id }, { $set: { businessName } });
   res.json({ message: "Business profile updated." });
 });

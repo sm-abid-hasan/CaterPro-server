@@ -11,10 +11,10 @@ const SORTS = {
   newest: { createdAt: -1, _id: 1 },
 };
 
-// Cards do not need the full menu.
+
 const LIST_PROJECTION = { menuItems: 0, gallery: 0, additionalInfo: 0, description: 0 };
 
-// GET /api/packages  (public) - search, filter, sort and paginate in the database
+
 export const getPackages = asyncHandler(async (req, res) => {
   const search = str(req.query.search, 100);
   const category = str(req.query.category, 80);
@@ -45,7 +45,7 @@ export const getPackages = asyncHandler(async (req, res) => {
   res.json(paginated(data, total, pageInfo));
 });
 
-// GET /api/packages/featured  (public)
+
 export const getFeaturedPackages = asyncHandler(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 6, 12);
   const data = await col("packages")
@@ -56,7 +56,7 @@ export const getFeaturedPackages = asyncHandler(async (req, res) => {
   res.json(data);
 });
 
-// GET /api/packages/:id  (public)
+
 export const getPackageById = asyncHandler(async (req, res) => {
   const _id = toObjectId(req.params.id, "package id");
   const pkg = await col("packages").findOne({ _id, ...publicPackageFilter });
@@ -84,7 +84,7 @@ export const getPackageById = asyncHandler(async (req, res) => {
   });
 });
 
-// Loads a package and makes sure the current user may change it.
+
 async function getEditablePackage(req) {
   const _id = toObjectId(req.params.id, "package id");
   const pkg = await col("packages").findOne({ _id, isDeleted: { $ne: true } });
@@ -95,12 +95,12 @@ async function getEditablePackage(req) {
   return pkg;
 }
 
-// GET /api/packages/manage/:id  (manager owner / admin) - for the edit form
+
 export const getPackageForEdit = asyncHandler(async (req, res) => {
   res.json(await getEditablePackage(req));
 });
 
-// GET /api/packages/mine  (manager)
+
 export const getMyPackages = asyncHandler(async (req, res) => {
   const filter = { managerId: req.user.id, isDeleted: { $ne: true } };
   const search = str(req.query.search, 100);
@@ -114,7 +114,7 @@ export const getMyPackages = asyncHandler(async (req, res) => {
   res.json(packages.map((p) => ({ ...p, bookingCount: countMap.get(String(p._id)) || 0 })));
 });
 
-// POST /api/packages  (manager)
+
 export const createPackage = asyncHandler(async (req, res) => {
   const data = await validatePackageInput(req.body);
   const business = await col("businessProfiles").findOne({ userId: req.user.id });
@@ -134,7 +134,7 @@ export const createPackage = asyncHandler(async (req, res) => {
   res.status(201).json({ message: "Package created.", package: { ...doc, _id: result.insertedId } });
 });
 
-// PUT /api/packages/:id  (manager owner / admin)
+
 export const updatePackage = asyncHandler(async (req, res) => {
   const pkg = await getEditablePackage(req);
   const data = await validatePackageInput(req.body);
@@ -142,13 +142,13 @@ export const updatePackage = asyncHandler(async (req, res) => {
   res.json({ message: "Package updated." });
 });
 
-// DELETE /api/packages/:id  (manager owner / admin)
+
 export const deletePackage = asyncHandler(async (req, res) => {
   const pkg = await getEditablePackage(req);
   const bookingCount = await col("bookings").countDocuments({ packageId: pkg._id });
 
   if (bookingCount > 0) {
-    // Soft delete: booking history keeps working because bookings store a snapshot.
+    
     await col("packages").updateOne(
       { _id: pkg._id },
       { $set: { isDeleted: true, isAvailable: false, updatedAt: new Date() } }
@@ -159,7 +159,7 @@ export const deletePackage = asyncHandler(async (req, res) => {
   res.json({ message: "Package deleted." });
 });
 
-// PATCH /api/packages/:id/visibility  (admin)
+
 export const setVisibility = asyncHandler(async (req, res) => {
   const _id = toObjectId(req.params.id, "package id");
   const visibility = str(req.body.visibility, 10);
@@ -169,7 +169,7 @@ export const setVisibility = asyncHandler(async (req, res) => {
   res.json({ message: `Package is now ${visibility}.` });
 });
 
-// GET /api/packages/admin/all  (admin)
+
 export const getAllPackagesAdmin = asyncHandler(async (req, res) => {
   const filter = { isDeleted: { $ne: true } };
   const search = str(req.query.search, 100);

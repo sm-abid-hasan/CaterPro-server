@@ -3,7 +3,7 @@ import { env } from "../config/env.js";
 import ApiError from "../utils/ApiError.js";
 import { findUserById } from "../utils/users.js";
 
-// Public keys published by Better Auth (JWT plugin) on the Next.js client.
+
 let jwks = null;
 const getJwks = () => {
   if (!jwks) jwks = createRemoteJWKSet(new URL(`${env.authUrl}/api/auth/jwks`));
@@ -15,13 +15,13 @@ async function readUserFromRequest(req) {
   if (!header.startsWith("Bearer ")) return null;
   const token = header.slice(7);
 
-  // 1) Verify the signature, issuer, audience and expiry of the token.
+
   const { payload } = await jwtVerify(token, getJwks(), {
     issuer: env.authUrl,
     audience: env.authUrl,
   });
 
-  // 2) Load the user from the database so role / active status are always fresh.
+
   const userId = payload.id || payload.sub;
   const user = userId ? await findUserById(userId) : null;
   if (!user) throw new ApiError(401, "User not found. Please log in again.");
@@ -37,7 +37,7 @@ async function readUserFromRequest(req) {
   };
 }
 
-// Requires a valid login.
+
 export async function authenticate(req, res, next) {
   try {
     const user = await readUserFromRequest(req);
@@ -50,7 +50,7 @@ export async function authenticate(req, res, next) {
   }
 }
 
-// Login is optional (used by the public AI chat).
+
 export async function optionalAuth(req, res, next) {
   try {
     req.user = await readUserFromRequest(req);
@@ -60,7 +60,7 @@ export async function optionalAuth(req, res, next) {
   next();
 }
 
-// Role guard: requireRole("admin"), requireRole("manager", "admin") ...
+
 export const requireRole =
   (...roles) =>
   (req, res, next) => {

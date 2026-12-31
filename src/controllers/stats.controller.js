@@ -1,9 +1,7 @@
 import { col } from "../config/db.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
-// ---- Reusable MongoDB aggregation pipelines -------------------------------
 
-// Revenue per month for the last 6 months (months without revenue show 0).
 async function monthlyRevenue(match = {}) {
   const since = new Date();
   since.setMonth(since.getMonth() - 5);
@@ -84,8 +82,7 @@ const sumGroup = async (match) => {
   return rows[0] || { total: 0, pending: 0, confirmed: 0, completed: 0, paidAmount: 0, awaitingCount: 0, awaitingAmount: 0 };
 };
 
-// ---- Customer --------------------------------------------------------------
-// GET /api/stats/customer
+
 export const customerStats = asyncHandler(async (req, res) => {
   const match = { customerId: req.user.id };
   const [totals, statuses, recent] = await Promise.all([
@@ -105,8 +102,7 @@ export const customerStats = asyncHandler(async (req, res) => {
   });
 });
 
-// ---- Manager ---------------------------------------------------------------
-// GET /api/stats/manager
+
 export const managerStats = asyncHandler(async (req, res) => {
   const match = { managerId: req.user.id };
   const [totals, packages, statuses, monthly, popular, awaiting, txn] = await Promise.all([
@@ -135,8 +131,7 @@ export const managerStats = asyncHandler(async (req, res) => {
   });
 });
 
-// ---- Admin -----------------------------------------------------------------
-// GET /api/stats/admin
+
 export const adminStats = asyncHandler(async (req, res) => {
   const [customers, managers, packages, totals, statuses, monthly, popular, awaiting, perManager, pendingApplications] = await Promise.all([
     col("user").countDocuments({ $or: [{ role: "customer" }, { role: { $exists: false } }] }),

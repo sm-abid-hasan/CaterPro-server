@@ -1,8 +1,7 @@
 import { ObjectId } from "mongodb";
 import ApiError from "./ApiError.js";
 
-// Safe string reader: returns "" for anything that is not a string
-// (this also protects us from NoSQL injection like ?status[$ne]=x).
+
 export const str = (value, max = 500) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
@@ -27,7 +26,7 @@ export const paginated = (data, total, { page, limit }) => ({
   pagination: { total, page, limit, totalPages: Math.max(Math.ceil(total / limit), 1) },
 });
 
-// Better Auth may store the user _id as ObjectId or as string, so we match both.
+
 export function userIdFilter(id) {
   const ids = [String(id)];
   if (ObjectId.isValid(String(id))) ids.push(new ObjectId(String(id)));

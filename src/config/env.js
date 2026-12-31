@@ -40,7 +40,6 @@ import "dotenv/config";
 const stripSlash = (url = "") => url.replace(/\/+$/, "");
 
 const authUrl = stripSlash(process.env.BETTER_AUTH_URL || "");
-const serverUrl = stripSlash(process.env.SERVER_URL || "");
 
 export const env = {
   isProd: process.env.NODE_ENV === "production",
@@ -50,16 +49,13 @@ export const env = {
   // The client (Next.js) hosts Better Auth, so this is also the client URL.
   authUrl,
   clientUrl: authUrl,
-  serverUrl,
   corsOrigins: (process.env.CORS_ORIGINS || authUrl)
     .split(",")
     .map((o) => stripSlash(o.trim()))
     .filter(Boolean),
-  sslStoreId: (process.env.SSLCOMMERZ_STORE_ID || "").trim(),
-  sslStorePassword: (process.env.SSLCOMMERZ_STORE_PASSWORD || "").trim(),
-  sslIsLive:
-    String(process.env.SSLCOMMERZ_IS_LIVE || "").toLowerCase() === "true",
-  currency: (process.env.PAYMENT_CURRENCY || "bdt").toUpperCase(),
+  stripeSecretKey: (process.env.STRIPE_SECRET_KEY || "").trim(),
+  stripeWebhookSecret: (process.env.STRIPE_WEBHOOK_SECRET || "").trim(),
+  currency: (process.env.PAYMENT_CURRENCY || "usd").toLowerCase(),
   geminiApiKey: process.env.GEMINI_API_KEY,
   geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
 };

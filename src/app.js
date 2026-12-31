@@ -115,6 +115,7 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import { initDb } from "./config/db.js";
 import routes from "./routes/index.js";
+import { webhook } from "./controllers/payments.controller.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -129,7 +130,6 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow tools without an origin (Postman/curl), SSLCommerz callbacks, and our client(s).
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -156,10 +156,14 @@ app.use("/api", async (req, res, next) => {
   }
 });
 
-// SSLCommerz sends form-urlencoded POST data to success/fail/cancel/ipn callbacks.
-app.use(express.urlencoded({ extended: true, limit: "1mb" }));
-app.use(express.json({ limit: "1mb" }));
+// Stripe needs the RAW body to verify the webhook signature, so this comes BEFORE express.json().
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  webhook,
+);
 
+app.use(express.json({ limit: "1mb" }));
 app.use("/api", routes);
 
 app.use(notFound);

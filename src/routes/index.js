@@ -481,12 +481,8 @@ router.patch(
   bookings.adminCancelBooking,
 );
 
-// ---------------- Payments (SSLCommerz)
+// ---------------- Payments (the Stripe webhook is mounted in app.js)
 router.post("/payments/checkout", ...customer, payments.createCheckout);
-router.post("/payments/sslcommerz/success", payments.sslSuccess);
-router.post("/payments/sslcommerz/fail", payments.sslFail);
-router.post("/payments/sslcommerz/cancel", payments.sslCancel);
-router.post("/payments/sslcommerz/ipn", payments.sslIpn);
 router.post("/payments/verify", ...customer, payments.verifyPayment);
 router.get("/payments/my", ...customer, payments.getMyPayments);
 router.get("/payments/manager", ...manager, payments.getManagerPayments);

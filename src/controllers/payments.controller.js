@@ -212,13 +212,11 @@ import {
   toObjectId,
 } from "../utils/helpers.js";
 import {
-  createSslCommerzSession,
-  finalizeSslCommerzPayment,
-  getServerBaseUrl,
-  markSslCommerzFailed,
+  finalizeCheckoutSession,
+  getStripe,
 } from "../services/payment.service.js";
 
-// POST /api/payments/checkout  (customer) body: { bookingId }
+
 export const createCheckout = asyncHandler(async (req, res) => {
   const bookingId = toObjectId(req.body.bookingId, "booking id");
 
@@ -242,25 +240,77 @@ export const createCheckout = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Invalid booking amount.");
   }
 
-  // Reuse an existing pending gateway URL if still present.
+  const currency = (env.currency || "usd").toLowerCase();
+  const unitAmount = Math.round(totalAmount * 100);
+  const stripe = getStripe();
+
+ 
   const pending = await col("transactions").findOne({
     bookingId,
     status: "Pending",
   });
-  if (pending?.gatewayUrl) {
-    return res.json({
-      url: pending.gatewayUrl,
-      transactionId: pending.transactionId,
-    });
+  if (pending?.stripeSessionId) {
+    try {
+      const old = await stripe.checkout.sessions.retrieve(
+        pending.stripeSessionId,
+      );
+      if (old.status === "open" && old.url) {
+        return res.json({ url: old.url });
+      }
+      if (old.payment_status === "paid") {
+        await finalizeCheckoutSession(old);
+        throw new ApiError(400, "This booking is already paid.");
+      }
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+    }
+    await col("transactions").updateOne(
+      { _id: pending._id },
+      {
+        $set: {
+          status: "Failed",
+          note: "Replaced by a new checkout attempt.",
+          updatedAt: new Date(),
+        },
+      },
+    );
   }
 
   const transactionId = makeCode("TXN");
-  const serverBaseUrl = getServerBaseUrl(req);
-  const { gatewayUrl, sessionKey } = await createSslCommerzSession({
-    booking,
-    transactionId,
-    serverBaseUrl,
-  });
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      client_reference_id: String(bookingId),
+      customer_email: booking.customerEmail,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency,
+            unit_amount: unitAmount,
+            product_data: {
+              name: `${booking.snapshot.packageName} (${booking.bookingCode})`,
+              description: `${booking.guestCount} guests x ${booking.snapshot.pricePerPerson} per person`,
+            },
+          },
+        },
+      ],
+      metadata: { bookingId: String(bookingId), transactionId },
+      success_url: `${env.clientUrl}/dashboard/customer/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.clientUrl}/dashboard/customer/bookings/${bookingId}?payment=cancelled`,
+    });
+  } catch (err) {
+    console.error("Stripe checkout session error:", err?.message || err);
+    throw new ApiError(
+      502,
+      err?.message || "Failed to initialize Stripe checkout.",
+    );
+  }
+
+  if (!session?.url) {
+    throw new ApiError(502, "Stripe did not return a checkout URL.");
+  }
 
   await col("transactions").insertOne({
     transactionId,
@@ -273,11 +323,10 @@ export const createCheckout = asyncHandler(async (req, res) => {
     managerId: booking.managerId,
     managerName: booking.snapshot.businessName,
     amount: totalAmount,
-    currency: "BDT",
-    paymentMethod: "SSLCommerz",
+    currency: currency.toUpperCase(),
+    paymentMethod: "Stripe Checkout",
     status: "Pending",
-    gatewayUrl,
-    sessionKey,
+    stripeSessionId: session.id,
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -287,79 +336,63 @@ export const createCheckout = asyncHandler(async (req, res) => {
     { $set: { paymentStatus: "Pending", updatedAt: new Date() } },
   );
 
-  res.json({ url: gatewayUrl, transactionId });
+  res.json({ url: session.url });
 });
 
-// POST /api/payments/sslcommerz/success
-export const sslSuccess = asyncHandler(async (req, res) => {
-  const payload = { ...req.query, ...req.body };
-  const result = await finalizeSslCommerzPayment(payload);
-  const targetBooking = result.bookingId
-    ? `/dashboard/customer/bookings/${result.bookingId}`
-    : "/dashboard/customer/bookings";
-  const query = result.status === "Paid" ? "payment=success" : "payment=failed";
-  res.redirect(
-    303,
-    `${env.clientUrl}${targetBooking}?${query}&txn=${encodeURIComponent(payload.tran_id || "")}`,
-  );
-});
 
-// POST /api/payments/sslcommerz/fail
-export const sslFail = asyncHandler(async (req, res) => {
-  const payload = { ...req.query, ...req.body };
-  const bookingId = await markSslCommerzFailed(
-    payload.tran_id,
-    payload.error || "Payment failed.",
-  );
-  const targetBooking = bookingId
-    ? `/dashboard/customer/bookings/${bookingId}`
-    : "/dashboard/customer/bookings";
-  res.redirect(303, `${env.clientUrl}${targetBooking}?payment=failed`);
-});
-
-// POST /api/payments/sslcommerz/cancel
-export const sslCancel = asyncHandler(async (req, res) => {
-  const payload = { ...req.query, ...req.body };
-  const bookingId = await markSslCommerzFailed(
-    payload.tran_id,
-    "Payment was cancelled by customer.",
-  );
-  const targetBooking = bookingId
-    ? `/dashboard/customer/bookings/${bookingId}`
-    : "/dashboard/customer/bookings";
-  res.redirect(303, `${env.clientUrl}${targetBooking}?payment=cancelled`);
-});
-
-// POST /api/payments/sslcommerz/ipn
-export const sslIpn = asyncHandler(async (req, res) => {
-  const payload = { ...req.query, ...req.body };
-  const result = await finalizeSslCommerzPayment(payload);
-  res.json({ received: true, status: result.status });
-});
-
-// POST /api/payments/verify  (optional manual re-check by customer)
 export const verifyPayment = asyncHandler(async (req, res) => {
-  const tranId = str(req.body.transactionId || req.body.tranId, 120);
-  if (!tranId) throw new ApiError(400, "Transaction id is required.");
+  const sessionId = str(req.body.sessionId, 200);
+  if (!sessionId) throw new ApiError(400, "Session id is required.");
 
   const txn = await col("transactions").findOne({
-    transactionId: tranId,
+    stripeSessionId: sessionId,
     customerId: req.user.id,
   });
   if (!txn) throw new ApiError(404, "Transaction not found.");
 
-  const result = await finalizeSslCommerzPayment({
-    tran_id: txn.transactionId,
-    val_id: txn.valId || "",
-  });
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
+  const result = await finalizeCheckoutSession(session);
   res.json({ ...result, bookingId: txn.bookingId });
+});
+
+
+export const webhook = asyncHandler(async (req, res) => {
+  if (!env.stripeWebhookSecret) {
+    return res.status(200).json({ received: true, skipped: true });
+  }
+  let event;
+  try {
+    event = getStripe().webhooks.constructEvent(
+      req.body,
+      req.headers["stripe-signature"],
+      env.stripeWebhookSecret,
+    );
+  } catch {
+    return res.status(400).json({ message: "Invalid webhook signature." });
+  }
+
+  if (
+    [
+      "checkout.session.completed",
+      "checkout.session.expired",
+      "checkout.session.async_payment_succeeded",
+    ].includes(event.type)
+  ) {
+    try {
+      await finalizeCheckoutSession(event.data.object);
+    } catch (error) {
+      console.error("Webhook processing error:", error.message);
+    }
+  }
+  res.json({ received: true });
 });
 
 function transactionFilter(query, base) {
   const filter = { ...base };
   const status = str(query.status, 10);
-  if (["Pending", "Paid", "Failed", "Refunded"].includes(status))
+  if (["Pending", "Paid", "Failed", "Refunded"].includes(status)) {
     filter.status = status;
+  }
   const search = str(query.search, 80);
   if (search) {
     const regex = {
@@ -416,7 +449,11 @@ export const getManagerPayments = asyncHandler(async (req, res) => {
       .aggregate([
         { $match: { managerId: req.user.id, status: "Paid" } },
         {
-          $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } },
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+            count: { $sum: 1 },
+          },
         },
       ])
       .toArray(),
